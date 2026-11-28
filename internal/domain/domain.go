@@ -6,30 +6,17 @@ import (
 	"github.com/google/uuid"
 )
 
-// type Status string
-
-// const (
-// 	StatusPending    Status = "pending"
-// 	StatusInProgress Status = "in_progress"
-// 	StatusCompleted  Status = "completed"
-// 	StatusFailed     Status = "failed"
-// )
-
-// type Job struct {
-// 	ID        string
-// 	Name      string
-// 	Status    Status
-// 	Payload   string
-// 	CreatedAt time.Time
-// 	UpdatedAt time.Time
-// }
-
-func NewJob(name string, payload string) *Job {
-	now := time.Now()
-	return &Job{
-		ID:        uuid.New().String(),
-		Name:      name,
-		Status:    StatusPending,
-		CreatedAt: now,
+func NewJob(jobType, name string, payload []byte, maxAttempts int) Job {
+	if maxAttempts <= 0 {
+		maxAttempts = 3
+	}
+	return Job{
+		ID:          uuid.New().String(),
+		Type:        jobType,
+		Name:        name,
+		Payload:     payload,
+		Status:      StatusPending,
+		MaxAttempts: maxAttempts,
+		CreatedAt:   time.Now(),
 	}
 }

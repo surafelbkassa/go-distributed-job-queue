@@ -15,6 +15,9 @@ RUN CGO_ENABLED=0 go build -o /out/api_bin ./cmd/api \&& CGO_ENABLED=0 go build 
 
 # This file doesn't "run" anything yet. 
 # Our docker-compose.yml will tell it which binary to start.
-FROM gcr.io/distroless/static
-COPY --from=build /out/app /app
-ENTRYPOINT ["/src"]
+FROM alpine:3.20
+WORKDIR /app
+COPY --from=build /out/ /app/
+# FROM gcr.io/distroless/static
+# COPY --from=build /out/app /app
+# ENTRYPOINT ["/src"]

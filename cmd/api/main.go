@@ -1,45 +1,27 @@
 package main
 
 import (
-	"net/http"
+	"context"
+	"log"
 
-	"github.com/gin-gonic/gin"
+	"github.com/surafelbkassa/go-distributed-job-queue/internal/api"
+	"github.com/surafelbkassa/go-distributed-job-queue/internal/config"
 	infrastructure "github.com/surafelbkassa/go-distributed-job-queue/internal/infrastructure"
 	repository "github.com/surafelbkassa/go-distributed-job-queue/internal/repository"
 	"github.com/surafelbkassa/go-distributed-job-queue/internal/usecase"
 )
 
 func main() {
-	r := gin.Default()
+	cfg := config.Load()
 
-	redisClient := infrastructure.NewRedisClient()
-	repo := repository.NewRedisJobRepository(redisClient, "jobs")
-	usecase := usecase.NewJobUsecase(repo)
-	r.POST("/enqueue", func(c *gin.Context) {
-		var body struct {
-			Name    string `json:"name"`
-			Payload string `json:"payload"`
-		}
-		if err := c.ShouldBindJSON(&body); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-			return
-		}
-		job, err := usecase.EnqueueJob(body.Name, body.Payload)
-		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-			return
-		}
-		c.JSON(200, gin.H{"message": "Job enqueued", "job": job})
+	rdb := infrastructure.NewRedisClient(cfg.RedisAddr)
+	if err := rdb.Ping(context.Background()).Err(); err != nil {
+		log.Fatalf("redis unreachable: %v", err)
+	}
 
-	})
-	r.GET("/job/:id", func(c *gin.Context) {
-		id := c.Param("id")
-		job, err := usecase.GetJob(id)
-		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-			return
-		}
-		c.JSON(http.StatusOK, gin.H{"job": job})
-	})
-	r.Run(":8080")
+	q := repository.NewRedisQueue(rdb)
+	svc := usecase.NewJobService(q)
+	router := api.NewRouter(api.NewHandler(svc))
+
+	log.Fatal(router.Run(cfg.HTTPAddr))
 }
