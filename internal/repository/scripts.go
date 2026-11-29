@@ -34,3 +34,13 @@ const (
 	keyDelayed    = "queue:delayed"
 	keyDead       = "queue:dead"
 )
+
+//go:embed scripts/requeue.lua
+var requeueSrc string
+
+var requeueScript = redis.NewScript(requeueSrc)
+
+//go:embed scripts/enqueue.lua
+var enqueueSrc string
+
+var enqueueScript = redis.NewScript(enqueueSrc)

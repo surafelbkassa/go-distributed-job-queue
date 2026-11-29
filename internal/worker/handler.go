@@ -29,4 +29,19 @@ func RegisterDemo(reg *usecase.Registry, rdb *redis.Client) {
 	reg.Register("always_fail", func(ctx context.Context, j *domain.Job) error {
 		return errors.New("simulated failure")
 	})
+
+	// Panics on purpose: proves recover turns a crash into a normal failure.
+	reg.Register("panic", func(ctx context.Context, j *domain.Job) error {
+		panic("boom")
+	})
+
+	// Runs 10s unless the job timeout fires first. Set JOB_TIMEOUT=5s to see the timeout.
+	reg.Register("slow", func(ctx context.Context, j *domain.Job) error {
+		select {
+		case <-time.After(10 * time.Second):
+			return nil
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	})
 }

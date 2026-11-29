@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"os"
 	"os/signal"
@@ -16,7 +17,8 @@ import (
 )
 
 func main() {
-	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	host, _ := os.Hostname()
+	log := slog.New(slog.NewJSONHandler(os.Stdout, nil)).With("worker_id", fmt.Sprintf("%s-%d", host, os.Getpid()))
 	cfg := config.Load()
 	if cfg.JobTimeout >= cfg.Lease {
 		log.Error("JOB_TIMEOUT must be shorter than LEASE")

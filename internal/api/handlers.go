@@ -21,12 +21,17 @@ func (h *Handler) Enqueue(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	j, err := h.svc.Enqueue(c.Request.Context(), req.Type, req.Name, []byte(req.Payload), req.MaxAttempts)
+	id, created, err := h.svc.Enqueue(c.Request.Context(), req.Type, req.Name,
+		[]byte(req.Payload), req.MaxAttempts, c.GetHeader("Idempotency-Key"))
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not enqueue"})
 		return
 	}
-	c.JSON(http.StatusCreated, gin.H{"id": j.ID, "status": j.Status})
+	status := http.StatusCreated
+	if !created {
+		status = http.StatusOK // same key seen before: same job, nothing new made
+	}
+	c.JSON(status, gin.H{"id": id, "created": created})
 }
 
 func (h *Handler) Get(c *gin.Context) {
@@ -40,4 +45,35 @@ func (h *Handler) Get(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, j)
+}
+
+func (h *Handler) Dead(c *gin.Context) {
+	jobs, err := h.svc.Dead(c.Request.Context(), 100)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "internal error"})
+		return
+	}
+	c.JSON(http.StatusOK, jobs)
+}
+
+func (h *Handler) Requeue(c *gin.Context) {
+	ok, err := h.svc.Requeue(c.Request.Context(), c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "internal error"})
+		return
+	}
+	if !ok {
+		c.JSON(http.StatusNotFound, gin.H{"error": "not in dead-letter queue"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"requeued": true})
+}
+
+func (h *Handler) Stats(c *gin.Context) {
+	s, err := h.svc.Stats(c.Request.Context())
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "internal error"})
+		return
+	}
+	c.JSON(http.StatusOK, s)
 }

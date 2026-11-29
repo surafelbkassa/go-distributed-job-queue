@@ -52,12 +52,31 @@ A distributed job queue system built with **Go** and **Redis**, designed for run
 * Redis
 * Gin (HTTP server)
 * Docker (for local setup)
+## Architecture
+  client
+    |  POST /jobs (idempotency key optional)
+    v
+ [ API (Gin) ]  --enqueue.lua-->  queue:pending (list)
+                                       |
+                          claim.lua (atomic: pop + lease)
+                                       v
+ [ Worker x N containers, each with M goroutines ]
+      |            |                         |
+    success      failure                  crash / hang
+      |            |                         |
+   ack.lua      fail.lua                lease expires
+      |            |                         |
+   status=done   attempts < max?       reaper loop calls fail.lua
+                  yes: queue:delayed (zset, score = retry time)
+                  no : queue:dead (list)
 
+ promoter loop: delayed -> pending when time is due
+ reaper loop : processing zset entries past deadline -> fail.lua
 ## 📌 Roadmap
 
-* [ ] Add delayed/scheduled jobs
-* [ ] Add distributed workers (multi-node support)
-* [ ] Add metrics and observability
+* [X] Add delayed/scheduled jobs
+* [X] Add distributed workers (multi-node support)
+* [X] Add metrics and observability
 * [ ] Add dashboard UI for job monitoring(Optional)
 
 ---
@@ -80,9 +99,9 @@ MIT
 
 ### 📦 Jobs
 
-* [ ] `POST /jobs` – Submit a new job (payload + metadata)
+* [X] `POST /jobs` – Submit a new job (payload + metadata)
 * [ ] `GET /jobs` – List all jobs (with filters: status, worker, time)
-* [ ] `GET /jobs/:id` – Get details of a specific job
+* [X] `GET /jobs/:id` – Get details of a specific job
 * [ ] `DELETE /jobs/:id` – Cancel a pending job (if not yet processed)
 * [ ] `POST /jobs/:id/retry` – Retry a failed job manually
 
@@ -90,7 +109,7 @@ MIT
 
 ### ⚡ Workers
 
-* [ ] `GET /workers` – List all active workers + their status
+* [X] `GET /workers` – List all active workers + their status
 * [ ] `GET /workers/:id` – Worker details (uptime, jobs processed, failures)
 * [ ] `POST /workers/register` – Worker registers itself (if not auto-discovery)
 * [ ] `POST /workers/:id/stop` – Gracefully stop worker from taking new jobs
